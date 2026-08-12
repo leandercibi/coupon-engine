@@ -131,8 +131,8 @@ maintained by the orchestrator only.
 - [x] T04 — seed and test harness — `done`, verify exit 0 (43 passed, 1 skipped pending T06), merged to `main`
 - [x] T05 — coupon service — `done`, verify exit 0 (87 passed), merged to `main`
 - [x] T06 — HTTP API — `done`, verify exit 0 (108 passed), merged to `main`. Signature diff vs T05: exact match.
-- [ ] T07 — end-to-end tests — *claimed, in flight*
-- [ ] T08 — concurrency tests — *claimed, in flight*
+- [x] T07 — end-to-end tests — `done`, verify exit 0 (52 passed), merged. 1 real defect found (money magnitude → 500).
+- [x] T08 — concurrency tests — `done`, verify exit 0 (8 passed, 25 runs no flake), merged. Lock proven by falsification.
 - [ ] T09 — code review
 - [ ] T10 — security review
 - [ ] T11 — docs

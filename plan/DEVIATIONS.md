@@ -24,14 +24,19 @@ Neither is a deviation; both are consequences of the frozen contracts that the
 plan's author could not have known. Recorded here so they are assessed rather
 than rediscovered.
 
-1. **A per-user race that beats the coupon lock surfaces as an uncaught
+1. ~~**A per-user race that beats the coupon lock surfaces as an uncaught
    `IntegrityError` on `uq_coupon_user_active` → `500`, not `409
-   already_used_by_user`.** With `SELECT … FOR UPDATE` working correctly the
-   second reserve blocks, re-reads, and raises `AlreadyUsedByUser` properly, so
-   the index is a backstop rather than the primary mechanism. **T08's acceptance
-   requires naming which mechanism rejected the loser** — determine empirically
-   which one fires, and if it is the index, that is a real defect worth a
-   finding, not an expected result.
+   already_used_by_user`.**~~ — **RESOLVED by T08, not a defect. T09 must not
+   carry this as an outstanding risk.**
+   T08 tested it rather than reasoning about it: two backends, one `user_id`,
+   `coupon_usage_limit=10` so `UsageLimitReached` could not mask the result,
+   barrier-synchronised, **run 13 times — `AlreadyUsedByUser` (`409`) every
+   time, both winner orders observed, never an `IntegrityError`.** Mechanically
+   it cannot be otherwise: the loser blocks on the coupon lock *before* reading
+   any `coupon_usage` row, so its post-release statement takes a fresh READ
+   COMMITTED snapshot and sees the winner's committed row at check 7, before any
+   insert. `uq_coupon_user_active` is a genuine backstop, reachable only if the
+   lock is gone.
 2. **The TTL is read inside the service via `Config.from_env().reservation_ttl_minutes`.**
    The frozen five-function signature has nowhere to pass it and the config
    contract assigns the variable to `app/services`. Consequences: the service
