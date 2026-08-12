@@ -1,0 +1,15 @@
+{
+  "task": "T06",
+  "status": "done",
+  "owner": "orchestrator-run-1 / executor / T06-worktree",
+  "attempt": 1,
+  "claimed_at": "2026-08-12T11:18:42Z",
+  "heartbeat_at": "2026-08-12T11:52:10Z",
+  "lease_expires_at": "2026-08-12T12:22:10Z",
+  "finished_at": "2026-08-12T11:52:10Z",
+  "summary": "HTTP layer landed: /api/v1 blueprint with all five routes, X-API-Key auth, hand-written validation, generic CouponError envelope, 2dp string money and Z timestamps. 108 tests against a sys.modules-scoped service stub.",
+  "report": "plan/reports/T06.md",
+  "verify_command": "TEST_DB_SCHEMA=coupon_test_t06 uv run pytest tests/test_api_contract.py -q",
+  "verify_exit_code": 0,
+  "deviations": []
+}
