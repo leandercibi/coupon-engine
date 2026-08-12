@@ -1,0 +1,15 @@
+{
+  "task": "T03",
+  "status": "done",
+  "owner": "orchestrator-run-1 / executor / T03-worktree",
+  "attempt": 1,
+  "claimed_at": "2026-08-12T11:05:56Z",
+  "heartbeat_at": "2026-08-12T11:10:19Z",
+  "lease_expires_at": "2026-08-12T11:40:19Z",
+  "finished_at": "2026-08-12T11:10:19Z",
+  "summary": "compute_discount + CouponRules implemented per the module contract; 76 tests in tests/test_discount.py, all six worked cases asserted as Decimal and as string. Two internal deviations (enum tolerance, unknown discount_type raises).",
+  "report": "plan/reports/T03.md",
+  "verify_command": "uv run pytest tests/test_discount.py -q",
+  "verify_exit_code": 0,
+  "deviations": ["plan/deviations/T03-01.md", "plan/deviations/T03-02.md"]
+}
