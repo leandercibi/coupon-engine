@@ -1,0 +1,13 @@
+{
+  "task": "T11",
+  "status": "done",
+  "owner": "orchestrator-run-1 / writer / T11-worktree",
+  "attempt": 1,
+  "claimed_at": "2026-08-12T00:00:00Z",
+  "heartbeat_at": "2026-08-12T00:45:00Z",
+  "lease_expires_at": "2026-08-12T01:15:00Z",
+  "finished_at": "2026-08-12T00:45:00Z",
+  "summary": "README.md and docs/api-usage.md written. README leads with the two-phase reserve/confirm model and the four-state reservation machine, documents setup against the pre-existing local PostgreSQL 16 (no Docker, ORCH-01), covers all 16 PRD decisions with the ORCH-01/ORCH-02 amendments inline, and lists the non-goals. docs/api-usage.md documents all five endpoints with real captured curl output for the confirm, cancel and rejection walkthroughs plus a live reservation_expired capture, and a 15-row error table with a caller action per code. Verify exited 0. Two contract wording defects re-confirmed live and reported, not documented as intended: 404 not_found missing from the contract's error table, and the contract's claim that 405 has an empty body (Flask returns HTML).",
+  "report": "plan/reports/T11.md",
+  "deviations": ["T11-01"]
+}
