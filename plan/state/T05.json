@@ -1,0 +1,17 @@
+{
+  "task": "T05",
+  "status": "done",
+  "owner": "orchestrator-run-1 / executor / T05-worktree",
+  "attempt": 1,
+  "claimed_at": "2026-08-12T11:12:30Z",
+  "heartbeat_at": "2026-08-12T11:27:51Z",
+  "lease_expires_at": "2026-08-12T11:57:51Z",
+  "finished_at": "2026-08-12T11:27:51Z",
+  "summary": "Coupon service implemented: eleven CouponError subclasses plus list_coupons/reserve/confirm/cancel/get_reservation with row locking, lazy expiry sweep, and the usage counter. 87 tests pass.",
+  "report": "plan/reports/T05.md",
+  "verify_command": "TEST_DB_SCHEMA=coupon_test_t05 uv run pytest tests/test_coupon_service.py -q",
+  "verify_exit_code": 0,
+  "deviations": [
+    "plan/deviations/T05-01.md"
+  ]
+}
