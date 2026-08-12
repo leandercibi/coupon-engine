@@ -128,9 +128,9 @@ maintained by the orchestrator only.
 - [x] T01 — scaffold and config — `done`, verify exit 0 (19 passed), merged to `main`
 - [x] T02 — schema and models — `done`, verify exit 0 (38 passed), merged to `main`
 - [x] T03 — discount calculator — `done`, verify exit 0 (76 passed), merged to `main`
-- [ ] T04 — seed and test harness — *claimed, in flight*
-- [ ] T05 — coupon service
-- [ ] T06 — HTTP API
+- [x] T04 — seed and test harness — `done`, verify exit 0 (43 passed, 1 skipped pending T06), merged to `main`
+- [ ] T05 — coupon service — *claimed, in flight*
+- [ ] T06 — HTTP API — *claimed, in flight*
 - [ ] T07 — end-to-end tests
 - [ ] T08 — concurrency tests
 - [ ] T09 — code review
