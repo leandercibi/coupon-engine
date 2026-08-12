@@ -1,0 +1,415 @@
+{
+  "version": 1,
+  "goal": "A Flask + Postgres coupon engine that quotes discounts and holds capacity via a two-phase reserve/confirm flow, correct under concurrency, with a fully tested API contract.",
+  "root": "/Users/leander/Interview_sandbox/coupon-engine",
+  "status": "ready",
+  "protocol": "plan/PROTOCOL.md",
+  "state_dir": "plan/state",
+  "deviations_dir": "plan/deviations",
+  "deviations_log": "plan/DEVIATIONS.md",
+  "defaults": {
+    "team": "implementation",
+    "workspaceMode": "worktree",
+    "concurrency": 3,
+    "skills": ["karpathy-guidelines", "ponytail"],
+    "leaseMinutes": 30,
+    "maxAttempts": 2
+  },
+  "contracts": [
+    {
+      "id": "api-v1",
+      "path": "plan/contracts/api-contract.md",
+      "status": "frozen",
+      "owner": "T01",
+      "consumers": ["T05", "T06", "T07", "T08", "T09", "T10", "T11"]
+    },
+    {
+      "id": "data-model-v1",
+      "path": "plan/contracts/data-model.md",
+      "status": "frozen",
+      "owner": "T01",
+      "consumers": ["T02", "T04", "T05", "T07", "T08", "T09"]
+    },
+    {
+      "id": "module-v1",
+      "path": "plan/contracts/module-contract.md",
+      "status": "frozen",
+      "owner": "T01",
+      "consumers": ["T03", "T05", "T06", "T07", "T09"]
+    },
+    {
+      "id": "config-v1",
+      "path": "plan/contracts/config-contract.md",
+      "status": "frozen",
+      "owner": "T01",
+      "consumers": ["T02", "T04", "T05", "T06", "T10"]
+    }
+  ],
+  "phases": [
+    {
+      "name": "foundation",
+      "mode": "sequential",
+      "tasks": [
+        {
+          "id": "T01",
+          "title": "Scaffold the repo, config, and local Postgres",
+          "role": "executor",
+          "brief": "plan/tasks/T01-scaffold-and-config.md",
+          "deps": [],
+          "reads": [
+            "plan/contracts/config-contract.md",
+            "plan/contracts/module-contract.md",
+            "plan/contracts/api-contract.md",
+            "plan/contracts/data-model.md"
+          ],
+          "writes": [
+            "pyproject.toml",
+            "uv.lock",
+            "app/__init__.py",
+            "app/config.py",
+            "app/db.py",
+            "app/domain/__init__.py",
+            "app/models/__init__.py",
+            "app/services/__init__.py",
+            "docker-compose.yml",
+            ".env.example",
+            ".gitignore",
+            "docs/dev-setup.md",
+            "tests/test_scaffold.py"
+          ],
+          "acceptance": [
+            "uv sync succeeds and produces a lockfile",
+            "docker compose up -d db exposes Postgres on localhost:5433 with database coupon_engine",
+            "Config.from_env() returns every documented field with documented defaults, and raises ConfigError naming the variable when DATABASE_URL is absent or COUPON_API_KEY is empty",
+            "RESERVATION_TTL_MINUTES=0 and =abc both raise ConfigError",
+            "session_scope() commits on clean exit and rolls back on exception, proven against a real connection",
+            "create_app() imports register_blueprints inside the function body so importing app succeeds before T06 lands",
+            "All four contracts read and ratified; any contradiction reported rather than fixed silently"
+          ],
+          "verify": "uv run pytest tests/test_scaffold.py -q"
+        }
+      ]
+    },
+    {
+      "name": "data",
+      "mode": "sequential",
+      "tasks": [
+        {
+          "id": "T02",
+          "title": "SQLAlchemy models and the initial Alembic migration",
+          "role": "executor",
+          "brief": "plan/tasks/T02-schema-and-models.md",
+          "deps": ["T01"],
+          "reads": [
+            "plan/contracts/data-model.md",
+            "plan/contracts/config-contract.md",
+            "app/config.py",
+            "app/db.py"
+          ],
+          "writes": [
+            "alembic.ini",
+            "migrations/**",
+            "app/models/**",
+            "tests/test_schema.py"
+          ],
+          "acceptance": [
+            "alembic upgrade head creates both tables, all four enum types, and every index and constraint in the data-model contract",
+            "alembic downgrade base leaves no tables, no indexes, and no orphaned enum types",
+            "Two pending usage rows for the same (coupon_id, user_id) raise IntegrityError; a pending row alongside an existing cancelled row succeeds, proving the unique index is partial",
+            "ck_percentage_ceiling, ck_discount_value_positive, ck_discount_within_order, and ck_usage_amount_set_iff_used each reject their violating case",
+            "NUMERIC(12,2) round-trips Decimal('0.01') and Decimal('9999999999.99') exactly",
+            "Deleting a coupon that has usage rows raises due to ON DELETE RESTRICT"
+          ],
+          "verify": "uv run alembic upgrade head && uv run pytest tests/test_schema.py -q"
+        }
+      ]
+    },
+    {
+      "name": "groundwork",
+      "mode": "parallel",
+      "tasks": [
+        {
+          "id": "T03",
+          "title": "Pure discount calculator",
+          "role": "executor",
+          "brief": "plan/tasks/T03-discount-calculator.md",
+          "deps": ["T02"],
+          "reads": ["plan/contracts/module-contract.md"],
+          "writes": ["app/domain/discount.py", "tests/test_discount.py"],
+          "acceptance": [
+            "All six worked cases in the module contract produce exactly the stated result, asserted as Decimal equality and as string equality so quantization is proven",
+            "ROUND_HALF_UP is proven by a case ending in .005 that would round down under banker's rounding",
+            "max_discount_amount=None is uncapped; a fixed value exceeding order_amount returns order_amount",
+            "Result is always >= 0 and <= order_amount across at least 12 varied inputs",
+            "order_amount <= 0 raises ValueError; coupon_type of free_shipping or cashback raises ValueError",
+            "No float and no builtin round() appears anywhere in app/domain/discount.py"
+          ],
+          "verify": "uv run pytest tests/test_discount.py -q"
+        },
+        {
+          "id": "T04",
+          "title": "Seed data and the pytest database harness",
+          "role": "test-engineer",
+          "brief": "plan/tasks/T04-seed-and-test-harness.md",
+          "deps": ["T02"],
+          "reads": [
+            "plan/contracts/data-model.md",
+            "plan/contracts/config-contract.md",
+            "app/models/**",
+            "migrations/**"
+          ],
+          "writes": ["tests/conftest.py", "tests/test_fixtures.py", "seed.py"],
+          "acceptance": [
+            "db_engine creates coupon_engine_test when absent and migrates it to head",
+            "Two consecutive tests inserting the same coupon_code both pass, proving truncation runs between tests",
+            "db_session and second_session are on different connections: a committed row crosses, an uncommitted one does not",
+            "Every named factory (expired_coupon, inactive_coupon, exhausted_coupon, unlimited_coupon, fixed_coupon, free_shipping_coupon, no_minimum_coupon, uncapped_coupon) returns a row in the state its name claims, asserted field by field",
+            "make_usage(expires_at=<past>) creates an already-lapsed pending row; no time.sleep appears anywhere in tests/",
+            "client sends X-API-Key by default and offers a documented way to omit it",
+            "uv run python seed.py twice leaves the same row count and exits 0 both times, printing coupon_id and coupon_code per coupon"
+          ],
+          "verify": "uv run pytest tests/test_fixtures.py -q && uv run python seed.py && uv run python seed.py"
+        }
+      ]
+    },
+    {
+      "name": "build",
+      "mode": "parallel",
+      "tasks": [
+        {
+          "id": "T05",
+          "title": "Coupon service: reserve, confirm, cancel, expiry, locking",
+          "role": "executor",
+          "brief": "plan/tasks/T05-coupon-service.md",
+          "deps": ["T02", "T03", "T04"],
+          "reads": [
+            "plan/contracts/module-contract.md",
+            "plan/contracts/data-model.md",
+            "plan/contracts/api-contract.md",
+            "app/models/**",
+            "app/domain/discount.py",
+            "tests/conftest.py"
+          ],
+          "writes": [
+            "app/services/errors.py",
+            "app/services/coupon_service.py",
+            "tests/test_coupon_service.py"
+          ],
+          "acceptance": [
+            "All five service functions match the module contract signatures exactly, including keyword-only args and the injected now",
+            "All eleven CouponError subclasses exist with the exact code and http_status from the contract",
+            "reserve returns a pending row with the computed discount, expires_at == now + TTL, and coupon_usage_count incremented by exactly 1",
+            "Check ordering is contractual: an inactive+expired+already-used coupon raises CouponInactive; removing conditions reveals CouponExpired then AlreadyUsedByUser",
+            "confirm with a mismatched amount raises AmountMismatch and leaves the reservation pending",
+            "confirm on a lapsed reservation raises ReservationExpired with the row expired and the counter decremented",
+            "cancel decrements the counter and lets the same user reserve again; cancel on a lapsed pending row yields cancelled, not expired",
+            "get_reservation expires a lapsed pending row once and does not double-decrement on a second call",
+            "The sweep frees capacity: an exhausted coupon with all-lapsed pending rows accepts a new reserve",
+            "Counter invariant holds after a mixed sequence of at least 10 operations",
+            "No datetime.now/utcnow and no flask/request/jsonify appear anywhere under app/services/"
+          ],
+          "verify": "uv run pytest tests/test_coupon_service.py -q"
+        },
+        {
+          "id": "T06",
+          "title": "HTTP layer: blueprint, validation, auth, error envelope",
+          "role": "executor",
+          "brief": "plan/tasks/T06-http-api.md",
+          "deps": ["T02", "T03", "T04"],
+          "reads": [
+            "plan/contracts/api-contract.md",
+            "plan/contracts/module-contract.md",
+            "app/config.py",
+            "app/db.py",
+            "tests/conftest.py"
+          ],
+          "writes": [
+            "app/api/__init__.py",
+            "app/api/auth.py",
+            "app/api/schemas.py",
+            "app/api/errors.py",
+            "app/api/routes.py",
+            "tests/test_api_contract.py"
+          ],
+          "acceptance": [
+            "register_blueprints(app) matches the module contract signature and registers all five routes under /api/v1",
+            "Every route returns 401 unauthenticated with a missing and with a wrong X-API-Key, asserted route by route",
+            "The 401 check runs before body validation: a garbage body with a bad key returns 401, not 400",
+            "Any CouponError maps generically to {error:{code,message}} at its http_status with no field key, including an ad-hoc subclass unknown to app/api/",
+            "400 invalid_field returns the correct field for missing, unknown, malformed-uuid, empty and 129-char user_id, JSON-number amount, '12.345', '-5.00', 'abc', and a non-object body",
+            "A POST without application/json returns 400 invalid_field with field 'content-type'",
+            "Money serializes to exactly 2 decimals as a string; final_amount == order_amount - discount_amount in every reservation response",
+            "Timestamps serialize as RFC 3339 with a Z suffix, never +00:00",
+            "Reserve returns 201; confirm, cancel, and reservation-read return 200",
+            "An unexpected service exception yields 500 internal_error with no leaked detail and a rolled-back session",
+            "No float( appears anywhere under app/api/"
+          ],
+          "verify": "uv run pytest tests/test_api_contract.py -q"
+        }
+      ]
+    },
+    {
+      "name": "integrate",
+      "mode": "parallel",
+      "tasks": [
+        {
+          "id": "T07",
+          "title": "End-to-end integration tests against a real database",
+          "role": "test-engineer",
+          "brief": "plan/tasks/T07-end-to-end-tests.md",
+          "deps": ["T05", "T06"],
+          "reads": [
+            "plan/contracts/api-contract.md",
+            "plan/contracts/data-model.md",
+            "plan/reports/T05.md",
+            "plan/reports/T06.md",
+            "tests/conftest.py"
+          ],
+          "writes": [
+            "tests/test_e2e_lifecycle.py",
+            "tests/test_e2e_errors.py",
+            "tests/test_e2e_invariants.py"
+          ],
+          "acceptance": [
+            "Nothing is mocked or patched in any of the three files",
+            "Every error code in the API contract has exactly one dedicated test asserting status and code",
+            "field is present on invalid_field responses and absent on every other error response",
+            "reserve->confirm, reserve->cancel, and reserve->expire lifecycles each pass with database state asserted after each step",
+            "Cancelling returns the user's allowance and expiry frees global capacity, both proven end to end",
+            "The counter invariant holds for every coupon after a 15-step mixed sequence",
+            "Every money field matches ^\\d+\\.\\d{2}$ and every timestamp ends in Z",
+            "No time.sleep in the owned files"
+          ],
+          "verify": "uv run pytest tests/test_e2e_lifecycle.py tests/test_e2e_errors.py tests/test_e2e_invariants.py -q"
+        },
+        {
+          "id": "T08",
+          "title": "Concurrency tests: prove the coupon cannot be oversold",
+          "role": "test-engineer",
+          "brief": "plan/tasks/T08-concurrency-tests.md",
+          "deps": ["T05", "T06"],
+          "reads": [
+            "plan/contracts/data-model.md",
+            "plan/contracts/api-contract.md",
+            "plan/reports/T04.md",
+            "plan/reports/T05.md",
+            "tests/conftest.py"
+          ],
+          "writes": ["tests/test_concurrency.py"],
+          "acceptance": [
+            "Every concurrent scenario uses two or more distinct database connections, asserted via differing pg_backend_pid()",
+            "No time.sleep is used for synchronization anywhere in the file",
+            "With connection A holding an uncommitted reserve, B's reserve on the same coupon blocks and hits a statement timeout, proving FOR UPDATE is taken",
+            "limit=1 with two concurrent users yields exactly 1 success, 1 UsageLimitReached, final count 1, exactly 1 usage row",
+            "limit=3 with eight concurrent users yields exactly 3 successes and 5 UsageLimitReached",
+            "The same user reserving concurrently from two connections ends with exactly one active usage row; the report names which mechanism rejected the loser",
+            "Two different coupons reserve concurrently without blocking each other",
+            "Concurrent confirm vs cancel: one wins, the other raises ReservationNotPending, final status is exactly one of used or cancelled",
+            "The counter invariant holds at the end of every test",
+            "The suite passes 5 consecutive runs with no flake"
+          ],
+          "verify": "uv run pytest tests/test_concurrency.py -q"
+        }
+      ]
+    },
+    {
+      "name": "harden",
+      "mode": "parallel",
+      "tasks": [
+        {
+          "id": "T09",
+          "title": "Code review of the whole implementation",
+          "role": "reviewer",
+          "brief": "plan/tasks/T09-code-review.md",
+          "deps": ["T07", "T08"],
+          "reads": [
+            "plan/contracts/**",
+            "plan/DEVIATIONS.md",
+            "plan/deviations/**",
+            "plan/reports/**",
+            "app/**",
+            "migrations/**",
+            "tests/**",
+            "seed.py"
+          ],
+          "writes": ["reports/code-review.md"],
+          "acceptance": [
+            "Every file under app/ has been read and is listed in the report",
+            "A contract conformance table covers all four contracts row by row with drift enumerated",
+            "Every finding names a file and line and states a concrete failure scenario with inputs",
+            "The report explicitly answers whether any business rule is implemented in more than one place",
+            "The report explicitly answers whether any float, round(), or JSON number touches a money value anywhere in the repo",
+            "The report explicitly answers whether the coupon row is locked before any usage row is read on all four paths",
+            "The report explicitly answers whether every mutation of coupon_usage_count happens inside the locked transaction",
+            "Every deviation file is cross-checked against the code and any unlogged deviation is reported as a finding",
+            "The report states what was not reviewed"
+          ],
+          "verify": "test -s reports/code-review.md && grep -qi 'contract conformance' reports/code-review.md"
+        },
+        {
+          "id": "T10",
+          "title": "Security review",
+          "role": "security-reviewer",
+          "brief": "plan/tasks/T10-security-review.md",
+          "deps": ["T07", "T08"],
+          "reads": [
+            "plan/contracts/api-contract.md",
+            "plan/contracts/config-contract.md",
+            "plan/DEVIATIONS.md",
+            "plan/deviations/**",
+            "plan/reports/**",
+            "app/**",
+            "migrations/**",
+            "tests/**",
+            "seed.py",
+            "docker-compose.yml",
+            ".env.example",
+            ".gitignore",
+            "pyproject.toml"
+          ],
+          "writes": ["reports/security-review.md"],
+          "acceptance": [
+            "The report opens with the threat model, in and out of scope",
+            "Every route is individually confirmed to enforce X-API-Key, and the comparison is confirmed constant-time or flagged",
+            "Confirmed no default or fallback API key exists in Config, and the key appears in no log line, error body, or committed file, with the git history grep result stated",
+            "Every SQL construction site is checked for string interpolation with the result stated per site",
+            "The economic-abuse section explicitly answers whether a caller can over-discount, redeem past the limit, redeem twice, or confirm someone else's reservation",
+            "The consequence of trusting body-supplied user_id is written out plainly with whose responsibility it is",
+            "500 responses are confirmed to leak no stack trace, SQL, or connection string; SQL_ECHO and Flask debug confirmed off by default",
+            "Lock-contention DoS is assessed with a statement on timeouts",
+            "Every finding has an attacker scenario naming access level and outcome",
+            "A 'deferred by design' section lists the PRD non-goals so they are not re-raised as defects"
+          ],
+          "verify": "test -s reports/security-review.md && grep -qi 'threat model' reports/security-review.md"
+        },
+        {
+          "id": "T11",
+          "title": "README and API usage guide",
+          "role": "writer",
+          "brief": "plan/tasks/T11-docs-and-api-guide.md",
+          "deps": ["T07", "T08"],
+          "reads": [
+            "plan/PRD.md",
+            "plan/contracts/**",
+            "plan/DEVIATIONS.md",
+            "plan/reports/**",
+            "docs/dev-setup.md"
+          ],
+          "writes": ["README.md", "docs/api-usage.md"],
+          "acceptance": [
+            "README.md explains the two-phase reserve/confirm model in its first section, before any setup instructions",
+            "The four-state reservation state machine appears in README.md",
+            "README.md links to docs/dev-setup.md, docs/api-usage.md, and plan/PRD.md, and every link resolves",
+            "The design-decisions table covers all 16 PRD decisions",
+            "The 'not implemented' list names no frontend, no user auth, no admin CRUD, no free_shipping/cashback, no stacking, no partial redemption, no refunds",
+            "docs/api-usage.md documents all five endpoints with real captured curl output for the confirm, cancel, and rejection walkthroughs",
+            "The error table lists every code in the API contract with an action for the caller",
+            "The money-as-string rule and the exact-amount rule for confirm are both stated explicitly",
+            "No documented behaviour contradicts the API contract; any contradiction found in the code was reported rather than documented"
+          ],
+          "verify": "test -s README.md && test -s docs/api-usage.md && grep -q 'docs/api-usage.md' README.md && grep -q 'docs/dev-setup.md' README.md"
+        }
+      ]
+    }
+  ]
+}
