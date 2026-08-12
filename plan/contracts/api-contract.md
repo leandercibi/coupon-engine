@@ -4,6 +4,11 @@
 **Owner task:** T01
 **Consumers:** T05 (service), T06 (http layer), T07 (e2e tests), T08 (concurrency tests)
 **Frozen at:** 2026-08-12
+**Amended at:** 2026-08-12 by the orchestrator on the user's instruction — v1
+stated no upper bound on money, so a contract-valid amount could overflow
+`NUMERIC(12,2)` and fault as `500`. Found by T07. See
+`plan/deviations/ORCH-02.md`. Also unresolved in v1 and tracked there: the
+`404 not_found` code is specified in prose but missing from the error-code table.
 
 > Frozen means authoritative. Producer and consumer both build against this
 > document, not against each other's code. See `## Amendment` before changing it.
@@ -19,6 +24,9 @@
 - **Money: JSON strings, never numbers.** `"120.50"` — exactly 2 decimal places
   on output. On input, 0–2 decimal places accepted; more is `invalid_field`.
   Must be non-negative. No currency symbols, no thousands separators.
+- **Money has a maximum: at most 10 integer digits**, i.e. `9999999999.99`. A
+  larger value is `400 invalid_field` naming that field. This mirrors the
+  storage type `NUMERIC(12,2)` in `data-model.md`; see the amendment note below.
 - Unknown request fields are rejected with `400 invalid_field`.
 - Request bodies must be JSON objects; anything else is `400 invalid_field`.
 
