@@ -1,0 +1,15 @@
+{
+  "task": "T02",
+  "status": "done",
+  "owner": "orchestrator-run-1 / executor / T02-worktree",
+  "attempt": 1,
+  "claimed_at": "2026-08-12T10:54:23Z",
+  "heartbeat_at": "2026-08-12T11:02:56Z",
+  "lease_expires_at": "2026-08-12T11:32:56Z",
+  "finished_at": "2026-08-12T11:02:56Z",
+  "summary": "coupon_details + coupon_usage as SQLAlchemy 2.x models and one hand-written Alembic revision: four native enums, all eleven CHECKs, the case-insensitive functional unique index, and both partial indexes. Schema-agnostic migration targeted by -x/attributes/DB_SCHEMA; downgrade base drops the schema, leaving no orphaned enum types. 38 tests against the real database; public untouched.",
+  "report": "plan/reports/T02.md",
+  "verify_command": "uv run alembic upgrade head && uv run pytest tests/test_schema.py -q",
+  "verify_exit_code": 0,
+  "deviations": ["plan/deviations/T02-01.md"]
+}
