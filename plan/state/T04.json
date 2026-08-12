@@ -1,0 +1,15 @@
+{
+  "task": "T04",
+  "status": "done",
+  "owner": "orchestrator-run-1 / test-engineer / T04-worktree",
+  "attempt": 1,
+  "claimed_at": "2026-08-12T11:14:56Z",
+  "heartbeat_at": "2026-08-12T11:14:56Z",
+  "lease_expires_at": "2026-08-12T11:44:56Z",
+  "finished_at": "2026-08-12T11:14:56Z",
+  "summary": "pytest harness (tests/conftest.py) with schema-scoped migration, autouse truncation, two independent sessions, coupon/usage factories, eight named coupon fixtures and an X-API-Key test client; 44 harness tests; idempotent seed.py covering ten coupon shapes.",
+  "report": "plan/reports/T04.md",
+  "verify_command": "uv run pytest tests/test_fixtures.py -q && uv run python seed.py && uv run python seed.py",
+  "verify_exit_code": 0,
+  "deviations": []
+}
