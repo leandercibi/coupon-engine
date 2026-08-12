@@ -133,9 +133,9 @@ maintained by the orchestrator only.
 - [x] T06 — HTTP API — `done`, verify exit 0 (108 passed), merged to `main`. Signature diff vs T05: exact match.
 - [x] T07 — end-to-end tests — `done`, verify exit 0 (52 passed), merged. 1 real defect found (money magnitude → 500).
 - [x] T08 — concurrency tests — `done`, verify exit 0 (8 passed, 25 runs no flake), merged. Lock proven by falsification.
-- [ ] T09 — code review
+- [x] T09 — code review — `done`, verify exit 0. 2 HIGH, 2 MEDIUM, 5 LOW findings; both HIGH reproduced by the orchestrator.
 - [ ] T10 — security review
-- [ ] T11 — docs
+- [x] T11 — docs — `done`, verify exit 0. All links resolve; examples captured live on a fresh server.
 
 ## Definition of done
 
