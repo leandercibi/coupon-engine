@@ -41,7 +41,41 @@ Add `-w '\n[HTTP %{http_code}]\n'` to see the status code.
 | `CASHBACK5` | `c263a22f-5ab3-4fd0-96e0-6e78142c5fb3` | cashback | — | — | 0.00 | → `422 unsupported_coupon_type` |
 
 > **Use a fresh `user_id` each time.** A coupon is one-per-user; reusing one
-> gives `409 already_used_by_user`. Substitute your own value for `alice` below.
+> gives `409 already_used_by_user`. Substitute your own value below.
+
+## What `user_id` is
+
+`user_id` is **an identifier, not a name.** It is the caller's own stable id for
+the end user — whatever your system uses as a primary key.
+
+The API accepts it as an **opaque string**: `TEXT` in the database, non-empty,
+maximum 128 characters, no format enforced. All of these are accepted verbatim:
+
+| Value | Accepted | |
+|---|---|---|
+| `"usr_7c9a1f4e2b"` | `201` | an application id — **the form used throughout this guide** |
+| `"3f8e21b4-6d5a-4c17-9e02-1a7b3c9d5e64"` | `201` | a UUID |
+| `"42"` | `201` | a numeric primary key, sent as a string |
+| `"alice"` | `201` | a username — accepted, but **do not do this** |
+
+Because nothing is validated beyond length, a username *works*, which is exactly
+what makes it a trap: the field silently accepts whatever you send and stores it
+verbatim as the identity that per-user limits are enforced against. Send the
+same stable id your system uses everywhere else. If it changes — a username
+someone can edit, an email they can change — the user's redemption history
+detaches from them and they can claim the same coupon again.
+
+It is **not** a `coupon_id` or a `reservation_id`; those two are strictly UUIDs
+and are rejected with `400 invalid_field` if malformed. `user_id` has no such
+guard.
+
+Two consequences worth knowing, both by design:
+
+- The server **trusts `user_id` as sent** — there is no user authentication.
+  Whoever holds the API key can act as any user. Enforcing that a caller is who
+  they claim is the calling service's responsibility.
+- Per-user uniqueness is enforced on the **exact string**. `"usr_1"` and
+  `"USR_1"` are two different users.
 
 ---
 
@@ -91,7 +125,7 @@ curl -s -X POST http://localhost:5055/api/v1/coupons/reserve \
   -H 'Content-Type: application/json' \
   -d '{
     "coupon_id": "2a90000e-046a-4b9c-b6c3-c9a15bf1186c",
-    "user_id": "alice",
+    "user_id": "usr_7c9a1f4e2b",
     "order_amount": "250.00"
   }'
 ```
@@ -100,7 +134,7 @@ curl -s -X POST http://localhost:5055/api/v1/coupons/reserve \
 {
   "reservation_id": "ed8a347a-02df-416c-8923-f83fdc3ba943",
   "coupon_id": "2a90000e-046a-4b9c-b6c3-c9a15bf1186c",
-  "user_id": "alice",
+  "user_id": "usr_7c9a1f4e2b",
   "order_amount": "250.00",
   "discount_amount": "50.00",
   "final_amount": "200.00",
@@ -147,7 +181,7 @@ curl -s -X POST http://localhost:5055/api/v1/coupons/confirm \
   "usage_amount": "50.00",
   "usage_date": "2026-08-12T17:11:40.464862Z",
   "discount_amount": "50.00", "final_amount": "200.00",
-  "order_amount": "250.00", "user_id": "alice"
+  "order_amount": "250.00", "user_id": "usr_7c9a1f4e2b"
 }
 ```
 
@@ -193,7 +227,7 @@ curl -s http://localhost:5055/api/v1/coupons -H 'X-API-Key: wrong-key'
 ```bash
 curl -s -X POST http://localhost:5055/api/v1/coupons/reserve \
   -H 'X-API-Key: local-dev-key-change-me' -H 'Content-Type: application/json' \
-  -d '{"coupon_id":"00000000-0000-0000-0000-000000000000","user_id":"alice","order_amount":"250.00"}'
+  -d '{"coupon_id":"00000000-0000-0000-0000-000000000000","user_id":"usr_7c9a1f4e2b","order_amount":"250.00"}'
 ```
 ```json
 {"error":{"code":"coupon_not_found","message":"No coupon exists with that id."}}
@@ -223,7 +257,7 @@ curl -s http://localhost:5055/api/v1/nope -H 'X-API-Key: local-dev-key-change-me
 ```bash
 curl -s -X POST http://localhost:5055/api/v1/coupons/reserve \
   -H 'X-API-Key: local-dev-key-change-me' -H 'Content-Type: application/json' \
-  -d '{"coupon_id":"044bd221-6ad3-412d-a6d5-a09265ac1bc3","user_id":"alice","order_amount":"250.00"}'
+  -d '{"coupon_id":"044bd221-6ad3-412d-a6d5-a09265ac1bc3","user_id":"usr_7c9a1f4e2b","order_amount":"250.00"}'
 ```
 ```json
 {"error":{"code":"coupon_inactive","message":"This coupon is not active."}}
@@ -234,7 +268,7 @@ curl -s -X POST http://localhost:5055/api/v1/coupons/reserve \
 ```bash
 curl -s -X POST http://localhost:5055/api/v1/coupons/reserve \
   -H 'X-API-Key: local-dev-key-change-me' -H 'Content-Type: application/json' \
-  -d '{"coupon_id":"750f15af-84d4-4f5a-a1a4-e05ede77c063","user_id":"alice","order_amount":"250.00"}'
+  -d '{"coupon_id":"750f15af-84d4-4f5a-a1a4-e05ede77c063","user_id":"usr_7c9a1f4e2b","order_amount":"250.00"}'
 ```
 ```json
 {"error":{"code":"coupon_expired","message":"This coupon has expired."}}
@@ -245,7 +279,7 @@ curl -s -X POST http://localhost:5055/api/v1/coupons/reserve \
 ```bash
 curl -s -X POST http://localhost:5055/api/v1/coupons/reserve \
   -H 'X-API-Key: local-dev-key-change-me' -H 'Content-Type: application/json' \
-  -d '{"coupon_id":"d263e261-c2ec-4e0c-bc7c-0424724b9b93","user_id":"alice","order_amount":"250.00"}'
+  -d '{"coupon_id":"d263e261-c2ec-4e0c-bc7c-0424724b9b93","user_id":"usr_7c9a1f4e2b","order_amount":"250.00"}'
 ```
 ```json
 {"error":{"code":"usage_limit_reached","message":"This coupon has reached its usage limit."}}
@@ -258,7 +292,7 @@ Reserve twice with the same `user_id` on the same coupon.
 ```bash
 curl -s -X POST http://localhost:5055/api/v1/coupons/reserve \
   -H 'X-API-Key: local-dev-key-change-me' -H 'Content-Type: application/json' \
-  -d '{"coupon_id":"2a90000e-046a-4b9c-b6c3-c9a15bf1186c","user_id":"alice","order_amount":"250.00"}'
+  -d '{"coupon_id":"2a90000e-046a-4b9c-b6c3-c9a15bf1186c","user_id":"usr_7c9a1f4e2b","order_amount":"250.00"}'
 ```
 ```json
 {"error":{"code":"already_used_by_user","message":"This user has already used this coupon."}}
@@ -305,7 +339,7 @@ RESERVATION_TTL_MINUTES=1 uv run flask --app 'app:create_app' run --port 5056
 ```bash
 curl -s -X POST http://localhost:5055/api/v1/coupons/reserve \
   -H 'X-API-Key: local-dev-key-change-me' -H 'Content-Type: application/json' \
-  -d '{"coupon_id":"2a90000e-046a-4b9c-b6c3-c9a15bf1186c","user_id":"alice","order_amount":"50.00"}'
+  -d '{"coupon_id":"2a90000e-046a-4b9c-b6c3-c9a15bf1186c","user_id":"usr_7c9a1f4e2b","order_amount":"50.00"}'
 ```
 ```json
 {"error":{"code":"order_below_minimum","message":"This coupon requires an order of at least 100.00."}}
@@ -319,7 +353,7 @@ implemented.
 ```bash
 curl -s -X POST http://localhost:5055/api/v1/coupons/reserve \
   -H 'X-API-Key: local-dev-key-change-me' -H 'Content-Type: application/json' \
-  -d '{"coupon_id":"4d1947f0-619e-419d-a062-21b6cee3d249","user_id":"alice","order_amount":"250.00"}'
+  -d '{"coupon_id":"4d1947f0-619e-419d-a062-21b6cee3d249","user_id":"usr_7c9a1f4e2b","order_amount":"250.00"}'
 ```
 ```json
 {"error":{"code":"unsupported_coupon_type","message":"Coupons of type 'free_shipping' are not supported yet."}}
@@ -332,19 +366,19 @@ body in exactly one way.
 
 ```bash
 # more than 2 decimal places
--d '{"coupon_id":"2a90000e-046a-4b9c-b6c3-c9a15bf1186c","user_id":"alice","order_amount":"12.345"}'
+-d '{"coupon_id":"2a90000e-046a-4b9c-b6c3-c9a15bf1186c","user_id":"usr_7c9a1f4e2b","order_amount":"12.345"}'
 {"error":{"code":"invalid_field","field":"order_amount","message":"order_amount must be a non-negative amount with at most 2 decimal places."}}
 
 # a JSON number instead of a string
--d '{"coupon_id":"2a90000e-046a-4b9c-b6c3-c9a15bf1186c","user_id":"alice","order_amount":250.00}'
+-d '{"coupon_id":"2a90000e-046a-4b9c-b6c3-c9a15bf1186c","user_id":"usr_7c9a1f4e2b","order_amount":250.00}'
 {"error":{"code":"invalid_field","field":"order_amount","message":"order_amount must be a decimal string such as \"12.34\", not a number."}}
 
 # more than 10 integer digits (max is 9999999999.99)
--d '{"coupon_id":"2a90000e-046a-4b9c-b6c3-c9a15bf1186c","user_id":"alice","order_amount":"99999999999.99"}'
+-d '{"coupon_id":"2a90000e-046a-4b9c-b6c3-c9a15bf1186c","user_id":"usr_7c9a1f4e2b","order_amount":"99999999999.99"}'
 {"error":{"code":"invalid_field","field":"order_amount","message":"order_amount must be an amount with at most 10 digits before the decimal point."}}
 
 # malformed uuid
--d '{"coupon_id":"not-a-uuid","user_id":"alice","order_amount":"250.00"}'
+-d '{"coupon_id":"not-a-uuid","user_id":"usr_7c9a1f4e2b","order_amount":"250.00"}'
 {"error":{"code":"invalid_field","field":"coupon_id","message":"coupon_id must be a uuid."}}
 
 # empty user_id  (also: more than 128 characters)
@@ -356,7 +390,7 @@ body in exactly one way.
 {"error":{"code":"invalid_field","field":"user_id","message":"user_id is required."}}
 
 # unknown field
--d '{"coupon_id":"2a90000e-046a-4b9c-b6c3-c9a15bf1186c","user_id":"alice","order_amount":"250.00","extra":1}'
+-d '{"coupon_id":"2a90000e-046a-4b9c-b6c3-c9a15bf1186c","user_id":"usr_7c9a1f4e2b","order_amount":"250.00","extra":1}'
 {"error":{"code":"invalid_field","field":"extra","message":"Unknown field 'extra'."}}
 ```
 
