@@ -1,0 +1,15 @@
+{
+  "task": "T07",
+  "status": "done",
+  "owner": "orchestrator-run-1 / test-engineer / T07-worktree",
+  "attempt": 1,
+  "claimed_at": "2026-08-12T14:40:00Z",
+  "heartbeat_at": "2026-08-12T14:53:11Z",
+  "lease_expires_at": "2026-08-12T15:23:11Z",
+  "finished_at": "2026-08-12T14:55:00Z",
+  "summary": "52 end-to-end tests across three files, nothing mocked: all 15 API-contract error codes (14 table rows plus the prose-only not_found), the reserve->confirm / reserve->cancel / reserve->expire lifecycles with database state asserted after every step, allowance return and global capacity release proven end to end, and the counter invariant after an 18-step mixed sequence. T05 and T06 integrate with no mismatch. One real defect found and reported, not fixed: money above NUMERIC(12,2) passes validation and returns 500 internal_error instead of 400 invalid_field.",
+  "report": "plan/reports/T07.md",
+  "verify_command": "TEST_DB_SCHEMA=coupon_test_t07 uv run pytest tests/test_e2e_lifecycle.py tests/test_e2e_errors.py tests/test_e2e_invariants.py -q",
+  "verify_exit_code": 0,
+  "deviations": ["plan/deviations/T07-01.md"]
+}
