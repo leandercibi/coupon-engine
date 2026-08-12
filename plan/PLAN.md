@@ -125,8 +125,8 @@ Status lives in `plan/state/<TASK>.json`, one file per task, written only by the
 agent holding that task's claim. This checklist mirrors the manifest and is
 maintained by the orchestrator only.
 
-- [ ] T01 — scaffold and config
-- [ ] T02 — schema and models
+- [x] T01 — scaffold and config — `done`, verify exit 0 (19 passed), merged to `main`
+- [ ] T02 — schema and models — *claimed, in flight*
 - [ ] T03 — discount calculator
 - [ ] T04 — seed and test harness
 - [ ] T05 — coupon service
