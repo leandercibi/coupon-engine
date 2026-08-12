@@ -33,6 +33,8 @@ __all__ = [
 
 MONEY = Decimal("0.01")
 MAX_USER_ID = 128
+# At most 10 integer digits — the storage type is NUMERIC(12,2).
+MAX_MONEY_INTEGER_DIGITS = 10
 _UTC = timezone.utc
 
 # 0-2 decimal places, no sign, no separators, no exponent.
@@ -94,6 +96,13 @@ def _money(payload: dict, name: str, *, strictly_positive: bool) -> Decimal:
             f"{name} must be a non-negative amount with at most 2 decimal places.",
         )
     amount = Decimal(value)
+    # Magnitude, not string length: leading zeros are not integer digits.
+    if amount >= 10**MAX_MONEY_INTEGER_DIGITS:
+        raise InvalidField(
+            name,
+            f"{name} must be an amount with at most "
+            f"{MAX_MONEY_INTEGER_DIGITS} digits before the decimal point.",
+        )
     if strictly_positive and amount <= 0:
         raise InvalidField(name, f"{name} must be greater than 0.")
     return amount

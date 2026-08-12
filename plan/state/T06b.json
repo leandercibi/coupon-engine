@@ -1,0 +1,17 @@
+{
+  "task": "T06b",
+  "status": "blocked",
+  "owner": "orchestrator-run-1 / executor / T06b-worktree",
+  "attempt": 1,
+  "claimed_at": "2026-08-12T16:17:46Z",
+  "heartbeat_at": "2026-08-12T16:22:08Z",
+  "lease_expires_at": "2026-08-12T16:47:46Z",
+  "finished_at": "2026-08-12T16:22:08Z",
+  "summary": "_money now rejects money above 10 integer digits as 400 invalid_field on both order_amount and confirm's usage_amount; 12 tests added and tests/test_api_contract.py is green at 120 passed. BLOCKED: the full suite exits 1 because tests/test_e2e_errors.py::test_internal_error (T07, outside this task's write scope) asserts the exact 500 that ORCH-02 removes. The fix itself is complete; a decision is needed on T07's replacement 500 trigger.",
+  "report": "plan/reports/T06b.md",
+  "verify_command": "TEST_DB_SCHEMA=coupon_test_t06b uv run pytest tests/test_api_contract.py -q",
+  "verify_exit_code": 0,
+  "verify_command_full_suite": "TEST_DB_SCHEMA=coupon_test_t06b uv run pytest -q",
+  "verify_exit_code_full_suite": 1,
+  "deviations": ["plan/deviations/T06b-01.md"]
+}
