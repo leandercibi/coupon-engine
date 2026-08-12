@@ -1,0 +1,15 @@
+{
+  "task": "T08",
+  "status": "done",
+  "owner": "orchestrator-run-1 / test-engineer / T08-worktree",
+  "attempt": 1,
+  "claimed_at": "2026-08-12T00:00:00Z",
+  "heartbeat_at": "2026-08-12T00:00:00Z",
+  "lease_expires_at": "2026-08-12T00:30:00Z",
+  "finished_at": "2026-08-12T00:00:00Z",
+  "summary": "tests/test_concurrency.py: 8 concurrency tests on 2-12 separate Postgres backends, no sleep. FOR UPDATE proven taken (SQLSTATE 57014 on the SELECT ... FOR UPDATE statement, with a positive control and an attribution step that rules out the counter UPDATE). limit=1/2 users -> 1 success; limit=3/8 users -> 3 successes; per-user race refused by the lock-then-re-read path (AlreadyUsedByUser -> 409), NOT uq_coupon_user_active, resolving T05's open finding; per-row not per-table; confirm-vs-cancel one winner; counter invariant asserted in all 8 tests. 6 of 8 fail when FOR UPDATE is monkeypatched away. 25 consecutive clean runs. No findings.",
+  "report": "plan/reports/T08.md",
+  "verify_command": "TEST_DB_SCHEMA=coupon_test_t08 uv run pytest tests/test_concurrency.py -q",
+  "verify_exit_code": 0,
+  "deviations": []
+}
