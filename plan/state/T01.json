@@ -1,0 +1,15 @@
+{
+  "task": "T01",
+  "status": "done",
+  "owner": "orchestrator-run-1 / executor / T01-worktree-2",
+  "attempt": 1,
+  "claimed_at": "2026-08-12T10:46:25Z",
+  "heartbeat_at": "2026-08-12T10:51:53Z",
+  "lease_expires_at": "2026-08-12T11:21:53Z",
+  "finished_at": "2026-08-12T10:51:53Z",
+  "summary": "Repo scaffolded: pyproject/uv.lock, Config.from_env with ConfigError, engine with search_path schema isolation excluding public, session_scope, create_app with in-body register_blueprints import, .env.example, .gitignore, docs/dev-setup.md, 19 passing tests. No docker-compose.yml per ORCH-01. All four contracts ratified; three advisory notes in the report.",
+  "report": "plan/reports/T01.md",
+  "verify_command": "uv run pytest tests/test_scaffold.py -q",
+  "verify_exit_code": 0,
+  "deviations": []
+}
