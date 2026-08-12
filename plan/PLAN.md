@@ -134,8 +134,25 @@ maintained by the orchestrator only.
 - [x] T07 — end-to-end tests — `done`, verify exit 0 (52 passed), merged. 1 real defect found (money magnitude → 500).
 - [x] T08 — concurrency tests — `done`, verify exit 0 (8 passed, 25 runs no flake), merged. Lock proven by falsification.
 - [x] T09 — code review — `done`, verify exit 0. 2 HIGH, 2 MEDIUM, 5 LOW findings; both HIGH reproduced by the orchestrator.
-- [ ] T10 — security review
+- [x] T10 — security review — `done`, verify exit 0. 3 high, 3 medium, 3 low, 5 info. SEC-01 reproduced by the orchestrator.
 - [x] T11 — docs — `done`, verify exit 0. All links resolve; examples captured live on a fresh server.
+
+### Orchestrator-inserted tasks (not in `manifest.json`)
+
+- [x] **T06b** — bound money at 10 integer digits (ORCH-02). Fix merged and
+      verified. Its state file reads `blocked`, which is its **honest record**:
+      it hit an `interface` collision with T07 and escalated rather than editing
+      another task's file. **Resolved by orchestrator arbitration → T07b.** Left
+      as written; PROTOCOL §0 says a task's state file is its own.
+- [x] **T07b** — re-pointed `test_internal_error` at a genuine `ProgrammingError`
+      after ORCH-02 removed its old trigger. `done`, suite green at 444.
+
+### Bookkeeping gaps (orchestrator-recorded, not back-filled)
+
+- `plan/state/T11.json` omits `verify_command` and `verify_exit_code`, which
+  PROTOCOL §2 requires. T11 reported exit 0 in its handoff and the orchestrator
+  **re-ran the verify independently — exit 0**. Recorded rather than edited: a
+  task's state file is written only by that task.
 
 ## Definition of done
 
