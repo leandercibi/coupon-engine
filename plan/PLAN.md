@@ -130,9 +130,9 @@ maintained by the orchestrator only.
 - [x] T03 — discount calculator — `done`, verify exit 0 (76 passed), merged to `main`
 - [x] T04 — seed and test harness — `done`, verify exit 0 (43 passed, 1 skipped pending T06), merged to `main`
 - [x] T05 — coupon service — `done`, verify exit 0 (87 passed), merged to `main`
-- [ ] T06 — HTTP API — *claimed, in flight*
-- [ ] T07 — end-to-end tests
-- [ ] T08 — concurrency tests
+- [x] T06 — HTTP API — `done`, verify exit 0 (108 passed), merged to `main`. Signature diff vs T05: exact match.
+- [ ] T07 — end-to-end tests — *claimed, in flight*
+- [ ] T08 — concurrency tests — *claimed, in flight*
 - [ ] T09 — code review
 - [ ] T10 — security review
 - [ ] T11 — docs
