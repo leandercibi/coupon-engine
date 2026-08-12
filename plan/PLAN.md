@@ -127,7 +127,7 @@ maintained by the orchestrator only.
 
 - [x] T01 — scaffold and config — `done`, verify exit 0 (19 passed), merged to `main`
 - [x] T02 — schema and models — `done`, verify exit 0 (38 passed), merged to `main`
-- [ ] T03 — discount calculator — *claimed, in flight*
+- [x] T03 — discount calculator — `done`, verify exit 0 (76 passed), merged to `main`
 - [ ] T04 — seed and test harness — *claimed, in flight*
 - [ ] T05 — coupon service
 - [ ] T06 — HTTP API
