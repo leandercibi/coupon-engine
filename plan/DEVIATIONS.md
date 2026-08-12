@@ -16,6 +16,34 @@ reads this file before it starts — see `plan/PROTOCOL.md` §6.
 | [T03-01](deviations/T03-01.md) | T03 | added | internal | **accepted** | `compute_discount` reads `coupon_type`/`discount_type` via `getattr(v, "value", v)`, accepting an enum member as well as the contract's plain string. T02's enums are plain `enum.Enum`, so `CouponType.DISCOUNT != "discount"` — a literal reading would have rejected every coupon T05 builds from a model row. Strictly widening. |
 | [T03-02](deviations/T03-02.md) | T03 | added | internal | **accepted** | An unknown `discount_type` raises `ValueError` instead of falling through to the `fixed` branch, which would have silently priced a 20% coupon as a flat 20. |
 
+| [T05-01](deviations/T05-01.md) | T05 | added | internal | **accepted** | `_expire_lapsed` gained a keyword-only `exclude: UUID \| None = None`; `cancel` passes the row being cancelled. Without it, "always sweep after the lock" and "cancel wins the race against expiry" cannot both hold — the sweep would expire the row before `cancel` saw it, yielding `reservation_not_pending`. Private helper, no shared signature changed. |
+
+## Two open findings from T05 — T08 and T09 must not re-derive these
+
+Neither is a deviation; both are consequences of the frozen contracts that the
+plan's author could not have known. Recorded here so they are assessed rather
+than rediscovered.
+
+1. **A per-user race that beats the coupon lock surfaces as an uncaught
+   `IntegrityError` on `uq_coupon_user_active` → `500`, not `409
+   already_used_by_user`.** With `SELECT … FOR UPDATE` working correctly the
+   second reserve blocks, re-reads, and raises `AlreadyUsedByUser` properly, so
+   the index is a backstop rather than the primary mechanism. **T08's acceptance
+   requires naming which mechanism rejected the loser** — determine empirically
+   which one fires, and if it is the index, that is a real defect worth a
+   finding, not an expected result.
+2. **The TTL is read inside the service via `Config.from_env().reservation_ttl_minutes`.**
+   The frozen five-function signature has nowhere to pass it and the config
+   contract assigns the variable to `app/services`. Consequences: the service
+   needs `.env` loaded (both `create_app()` and T04's harness do this), and the
+   environment is re-read on every `reserve`. T09 should judge whether that is
+   acceptable or wants hoisting.
+
+Also noted by T05: `confirm` on a lapsed reservation writes the expiry and then
+raises, so T06's rollback discards that transition. Harmless — the sweep is
+idempotent and re-runs on the next operation touching that coupon — but T07
+should not be surprised by it.
+
 ## Enum members are not strings — read before comparing
 
 T02's enums are plain `enum.Enum` with **upper-case members** and **lower-case
