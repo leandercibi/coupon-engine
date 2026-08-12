@@ -974,3 +974,115 @@ def test_setitem_undoes_a_sys_modules_installation_at_teardown():
         patcher.setitem(sys.modules, name, types.ModuleType(name))
         assert name in sys.modules
     assert name not in sys.modules
+
+
+# --------------------------------------------------------------------------- #
+# Money magnitude (ORCH-02): at most 10 integer digits
+# --------------------------------------------------------------------------- #
+
+MAX_MONEY = "9999999999.99"  # 10 integer digits — the largest accepted amount
+OVER_MAX_MONEY = "99999999999.99"  # 11 — the smallest rejected one
+
+
+def test_the_largest_money_value_is_accepted_on_reserve(client, services):
+    """The boundary from below: 10 integer digits still reaches the service."""
+    services.returns("reserve", usage_row())
+    response = client.post(
+        f"{API}/coupons/reserve", json={**RESERVE_BODY, "order_amount": MAX_MONEY}
+    )
+    assert response.status_code == 201
+    assert services.last.kwargs["order_amount"] == Decimal(MAX_MONEY)
+
+
+def test_the_largest_money_value_is_accepted_on_confirm(client, services):
+    services.returns("confirm", usage_row())
+    response = client.post(
+        f"{API}/coupons/confirm", json={**CONFIRM_BODY, "usage_amount": MAX_MONEY}
+    )
+    assert response.status_code == 200
+    assert services.last.kwargs["usage_amount"] == Decimal(MAX_MONEY)
+
+
+@pytest.mark.parametrize(
+    "amount",
+    [
+        OVER_MAX_MONEY,  # the first rejected value
+        "10000000000.00",  # the smallest 11-digit amount of all
+        "10000000000",  # no decimal point — still 11 integer digits
+        "9" * 30,
+    ],
+)
+def test_money_above_ten_integer_digits_is_rejected_on_reserve(
+    client, services, amount
+):
+    response = client.post(
+        f"{API}/coupons/reserve", json={**RESERVE_BODY, "order_amount": amount}
+    )
+    assert response.status_code == 400
+    error = error_of(response)
+    assert error["code"] == "invalid_field"
+    assert error["field"] == "order_amount"
+    assert services.calls == [], "the service must not be reached"
+
+
+@pytest.mark.parametrize("amount", [OVER_MAX_MONEY, "10000000000.00"])
+def test_money_above_ten_integer_digits_is_rejected_on_confirm(
+    client, services, amount
+):
+    response = client.post(
+        f"{API}/coupons/confirm", json={**CONFIRM_BODY, "usage_amount": amount}
+    )
+    assert response.status_code == 400
+    error = error_of(response)
+    assert error["code"] == "invalid_field"
+    assert error["field"] == "usage_amount"
+    assert services.calls == [], "the service must not be reached"
+
+
+@pytest.mark.parametrize(
+    "amount,expected_status",
+    [
+        ("0000000000009999999999.99", 201),  # 22 characters, 10 integer digits
+        ("000000000000000000000001.00", 201),  # 24 characters, worth 1
+        ("0000000000010000000000.00", 400),  # 22 characters, 11 integer digits
+    ],
+)
+def test_leading_zeros_are_judged_by_magnitude_not_by_length(
+    client, services, amount, expected_status
+):
+    """The bound is on the value, not on how many characters express it."""
+    services.returns("reserve", usage_row())
+    response = client.post(
+        f"{API}/coupons/reserve", json={**RESERVE_BODY, "order_amount": amount}
+    )
+    assert response.status_code == expected_status
+    if expected_status == 201:
+        assert services.last.kwargs["order_amount"] == Decimal(amount)
+    else:
+        assert error_of(response)["field"] == "order_amount"
+
+
+def test_the_amount_that_used_to_fault_is_now_a_validation_error(client, services):
+    """The T07 Finding 1 repro, end to end through the real HTTP stack.
+
+    `order_amount: "99999999999.99"` satisfied every rule v1 stated, passed
+    validation, and overflowed `NUMERIC(12,2)` on insert — surfacing as
+    `500 internal_error`. It must now be refused at the edge instead, which is
+    also why the service is asserted to be untouched: nothing reaches the
+    database to fault in the first place.
+    """
+    response = client.post(
+        f"{API}/coupons/reserve",
+        json={
+            "coupon_id": UUID_A,
+            "user_id": "u-overflow",
+            "order_amount": OVER_MAX_MONEY,
+        },
+    )
+    assert response.status_code == 400, "this request used to be a 500"
+    error = error_of(response)
+    assert set(response.get_json()) == {"error"}
+    assert set(error) == {"code", "message", "field"}
+    assert error["code"] == "invalid_field"
+    assert error["field"] == "order_amount"
+    assert services.calls == []
