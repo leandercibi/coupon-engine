@@ -126,9 +126,9 @@ agent holding that task's claim. This checklist mirrors the manifest and is
 maintained by the orchestrator only.
 
 - [x] T01 — scaffold and config — `done`, verify exit 0 (19 passed), merged to `main`
-- [ ] T02 — schema and models — *claimed, in flight*
-- [ ] T03 — discount calculator
-- [ ] T04 — seed and test harness
+- [x] T02 — schema and models — `done`, verify exit 0 (38 passed), merged to `main`
+- [ ] T03 — discount calculator — *claimed, in flight*
+- [ ] T04 — seed and test harness — *claimed, in flight*
 - [ ] T05 — coupon service
 - [ ] T06 — HTTP API
 - [ ] T07 — end-to-end tests

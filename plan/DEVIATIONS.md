@@ -11,6 +11,7 @@ reads this file before it starts — see `plan/PROTOCOL.md` §6.
 | id | task | kind | severity | status | summary |
 |---|---|---|---|---|---|
 | [ORCH-01](deviations/ORCH-01.md) | orchestrator | changed | contract | **accepted** | Dockerised Postgres replaced by the developer's local server. `demo_db` on `localhost:5432` as `leander`, isolated in schema `coupon` (tests: `coupon_test`). No `docker-compose.yml`. Config contract → v2. |
+| [T02-01](deviations/T02-01.md) | T02 | removed | internal | **accepted** | No `CREATE EXTENSION pgcrypto`. `gen_random_uuid()` is in `pg_catalog` on PG 16, so it is unnecessary — and because extensions are per-*database*, installing it into `coupon` would let `downgrade base`'s `DROP SCHEMA CASCADE` remove it from another project sharing `demo_db`. Accepted: it strictly reduces blast radius in the shared database and no other task can observe the difference. |
 
 ## ORCH-01 — read this before writing any database code
 
