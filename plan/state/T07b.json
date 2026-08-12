@@ -1,0 +1,19 @@
+{
+  "task": "T07b",
+  "status": "done",
+  "owner": "orchestrator-run-1 / test-engineer / T07b-worktree",
+  "attempt": 1,
+  "claimed_at": "2026-08-12T16:25:00Z",
+  "heartbeat_at": "2026-08-12T16:48:00Z",
+  "lease_expires_at": "2026-08-12T17:18:00Z",
+  "finished_at": "2026-08-12T16:48:00Z",
+  "summary": "test_internal_error re-pointed from the ORCH-02-removed money overflow to a real Postgres ProgrammingError (engine bound to a schema with no coupon-engine tables for one request, via app.db.init_engine). Nothing mocked; T07's two self-checking scans still pass. Full suite green: 444 passed.",
+  "report": "plan/reports/T07b.md",
+  "verify_command": "TEST_DB_SCHEMA=coupon_test_t07b uv run pytest tests/test_e2e_lifecycle.py tests/test_e2e_errors.py tests/test_e2e_invariants.py -q  &&  TEST_DB_SCHEMA=coupon_test_t07b uv run pytest -q",
+  "verify_exit_code": 0,
+  "verify_detail": {
+    "e2e_trio": {"exit_code": 0, "result": "52 passed in 1.72s"},
+    "full_suite": {"exit_code": 0, "result": "444 passed in 10.07s"}
+  },
+  "deviations": ["plan/deviations/T07b-01.md"]
+}

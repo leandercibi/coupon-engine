@@ -24,6 +24,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import text, update
 
+from app.db import init_engine
 from app.models import Usage, UsageStatus
 from tests.conftest import utcnow
 
@@ -348,41 +349,83 @@ def test_unsupported_coupon_type(client, free_shipping_coupon):
 # --------------------------------------------------------------------------- #
 
 
-def test_internal_error(client, db_session, make_coupon):
-    """An unhandled server fault yields the envelope and no detail.
+#: A Postgres schema that does not exist and is never created. Binding the
+#: application's engine to it leaves every unqualified table name in a request
+#: unresolvable, so the route raises a genuine `ProgrammingError` from the
+#: server. Nothing is created, so nothing needs dropping.
+ABSENT_SCHEMA = "coupon_test_t07b_absent"
 
-    The trigger is a real one, reached without touching the application: money
-    is `NUMERIC(12,2)`, so an `order_amount` with eleven integer digits — which
-    the contract's money rules accept, since they bound the decimal places and
-    the sign but not the magnitude — overflows the column on insert. That is a
-    genuine defect, reported as a finding in `plan/reports/T07.md`; asserting
-    the envelope it produces is what this test is for.
+
+def test_internal_error(client, db_session, make_coupon, test_config, test_schema):
+    """An unhandled server fault yields the envelope and leaks nothing.
+
+    The fault is real and comes from the database, not from a stand-in: for the
+    duration of one request the application's engine is bound — through
+    `app.db.init_engine`, the same public function `tests/conftest.py` binds it
+    with — to a schema that holds no coupon-engine tables. The route's first
+    statement therefore fails inside Postgres, `session_scope` rolls the
+    transaction back, and T06's catch-all handler turns it into the `500`.
+
+    This replaces T07's original trigger, an `order_amount` overflowing
+    `NUMERIC(12,2)`, which ORCH-02 correctly made a `400 invalid_field`; that
+    case now lives in `tests/test_api_contract.py`. See `plan/reports/T07b.md`.
     """
-    coupon = make_coupon(min_order_amount=Decimal("0.00"))
+    coupon = make_coupon()
+    url = test_config.test_database_url or test_config.database_url
 
-    response = client.post(
-        RESERVE,
-        json={
-            "coupon_id": str(coupon.coupon_id),
-            "user_id": "u-overflow",
-            "order_amount": "99999999999.99",
-        },
-    )
+    absent_engine = init_engine(test_config, url=url, schema=ABSENT_SCHEMA)
+    try:
+        response = client.post(
+            RESERVE,
+            json={
+                "coupon_id": str(coupon.coupon_id),
+                "user_id": "u-fault",
+                "order_amount": "200.00",
+            },
+        )
+    finally:
+        init_engine(test_config, url=url, schema=test_schema)
+        absent_engine.dispose()
 
-    error = assert_error(response, 500, "internal_error")
-    for leak in ("numeric", "overflow", "NUMERIC", "psycopg", "Traceback"):
-        assert leak not in error["message"], f"the 500 body leaks {leak!r}"
+    assert_error(response, 500, "internal_error")
 
-    # The failed transaction left nothing behind.
+    # Nothing about the failure escapes: no SQL, no table, no schema, no
+    # connection string, no driver name, no traceback.
+    body = response.get_data(as_text=True).lower()
+    for leak in (
+        "select",
+        "insert",
+        "coupon_details",
+        "coupon_usage",
+        "relation",
+        "does not exist",
+        "search_path",
+        "schema",
+        ABSENT_SCHEMA,
+        test_schema,
+        url,
+        "postgres",
+        "psycopg",
+        "sqlalchemy",
+        "programmingerror",
+        "traceback",
+        'file "',
+        "app/",
+    ):
+        assert leak.lower() not in body, f"the 500 body leaks {leak!r}: {body}"
+
+    # The same request, once the engine is back where it belongs, is a 201 —
+    # so the 500 came from the fault and not from a permanently broken stack.
+    assert reserve(client, coupon, "u-fault", "200.00").status_code == 201
+
+    # And the failed request itself left nothing behind in the real schema.
     _fresh(db_session)
-    assert db_session.execute(text("SELECT count(*) FROM coupon_usage")).scalar() == 0
     assert (
         db_session.execute(
-            text("SELECT coupon_usage_count FROM coupon_details WHERE coupon_id = :c"),
-            {"c": str(coupon.coupon_id)},
+            text("SELECT count(*) FROM coupon_usage WHERE user_id = 'u-fault'")
         ).scalar()
-        == 0
-    )
+        == 1
+    ), "only the successful retry may have inserted a row"
 
 
 # --------------------------------------------------------------------------- #
