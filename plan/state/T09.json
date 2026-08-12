@@ -1,0 +1,15 @@
+{
+  "task": "T09",
+  "status": "done",
+  "owner": "orchestrator-run-1 / reviewer / T09-worktree",
+  "attempt": 1,
+  "claimed_at": "2026-08-12T16:33:11Z",
+  "heartbeat_at": "2026-08-12T17:01:40Z",
+  "lease_expires_at": "2026-08-12T17:31:40Z",
+  "finished_at": "2026-08-12T17:01:40Z",
+  "summary": "Full read of app/ (16 files), migrations, seed.py, conftest, all four contracts, all 9 deviation files and all 10 task reports. reports/code-review.md written: 9 findings (2 high, 2 medium, 5 low), no critical; contract conformance table covering A1-A31/D1-D20/M1-M18/C1-C13; all four mandated questions answered; 3 unlogged deviations found. Root cause of both high findings: create_app's Config is not what the process obeys (module-global engine + Config.from_env() inside the service). Suite re-verified: 444 passed in coupon_test_t09, schema dropped. No code changed.",
+  "report": "plan/reports/T09.md",
+  "verify_command": "test -s reports/code-review.md && grep -qi 'contract conformance' reports/code-review.md",
+  "verify_exit_code": 0,
+  "deviations": []
+}
