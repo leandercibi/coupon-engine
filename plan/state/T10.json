@@ -1,0 +1,15 @@
+{
+  "task": "T10",
+  "status": "done",
+  "owner": "orchestrator-run-1 / security-reviewer / T10-worktree",
+  "attempt": 1,
+  "claimed_at": "2026-08-12T16:33:30Z",
+  "heartbeat_at": "2026-08-12T16:49:06Z",
+  "lease_expires_at": "2026-08-12T17:19:06Z",
+  "finished_at": "2026-08-12T16:49:06Z",
+  "summary": "Security review complete: reports/security-review.md. No critical findings; 3 high (SEC-01 no ownership binding on confirm/cancel/read, SEC-02 passwordless superuser on a shared database, SEC-03 fabricated user_id reserve-storm), 3 medium, 3 low, 5 informational. API key enforced on all five routes, compared with hmac.compare_digest, no default in Config, absent from every log line, error body, and commit in history. No SQL string interpolation on any request path. No code changed.",
+  "report": "plan/reports/T10.md",
+  "verify_command": "test -s reports/security-review.md && grep -qi 'threat model' reports/security-review.md",
+  "verify_exit_code": 0,
+  "deviations": ["plan/deviations/T10-01.md"]
+}
